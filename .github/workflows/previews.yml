@@ -1,0 +1,30 @@
+name: Generate portfolio previews
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Portrait Of A Portfolio.pdf'
+      - '.github/workflows/previews.yml'
+permissions:
+  contents: write
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pymupdf Pillow
+      - run: |
+          python - <<'PY'
+          import fitz
+          from PIL import Image
+          from pathlib import Path
+          Path('previews').mkdir(exist_ok=True)
+          with fitz.open('Portrait Of A Portfolio.pdf') as doc:
+              for i,p in enumerate(doc,1):
+                  pix=p.get_pixmap(matrix=fitz.Matrix(800/p.rect.width,800/p.rect.width),alpha=False)
+                  Image.frombytes('RGB',(pix.width,pix.height),pix.samples).save(f'previews/{i:02}.webp',quality=86,method=6)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add previews
+          git diff --cached --quiet || (git commit -m 'Generate WebP gallery previews' && git push)
